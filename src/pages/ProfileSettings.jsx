@@ -1,0 +1,384 @@
+"use client"
+
+import { useEffect, useState, useContext } from "react"
+import { Link, useNavigate } from "react-router-dom"
+import { AuthContext } from "../context/AuthContext"
+import "../styles/ProfileSettings.css"
+
+const ProfileSettings = () => {
+  const { isLoggedIn, isLoading } = useContext(AuthContext)
+  const navigate = useNavigate()
+  const [profile, setProfile] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+    bank: "",
+    accountName: "",
+    accountNumber: "",
+  })
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+
+  // Check login status on component mount
+  useEffect(() => {
+    if (!isLoading && !isLoggedIn) {
+      alert("Silakan login terlebih dahulu untuk mengakses halaman Profile Settings")
+      navigate("/login")
+    }
+  }, [isLoggedIn, isLoading, navigate])
+
+  useEffect(() => {
+    if (isLoggedIn && !isLoading) {
+      fetchProfile()
+    }
+  }, [isLoggedIn, isLoading])
+
+  const fetchProfile = async () => {
+    try {
+      setLoading(true)
+      setError("")
+
+      const token = localStorage.getItem("token")
+      
+      if (!token) {
+        setError("Token tidak ditemukan. Silakan login ulang.")
+        return
+      }
+
+      const response = await fetch("http://localhost:8080/api/user/profile", {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      })
+
+      if (response.status === 403) {
+        setError("Sesi login telah berakhir. Silakan login ulang.")
+        localStorage.removeItem("token")
+        localStorage.removeItem("user")
+        window.location.href = "/login"
+        return
+      }
+
+      if (response.status === 401) {
+        setError("Token tidak valid. Silakan login ulang.")
+        localStorage.removeItem("token")
+        localStorage.removeItem("user")
+        window.location.href = "/login"
+        return
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch profile")
+      }
+
+      const data = await response.json()
+      setProfile(data.data || {})
+    } catch (err) {
+      console.error("Error fetching profile:", err)
+      setError("Gagal memuat data profil")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleChange = (e) => {
+    const { name, value } = e.target
+    setProfile((prevProfile) => ({
+      ...prevProfile,
+      [name]: value,
+    }))
+  }
+
+  const handleSave = async () => {
+    try {
+      setSaving(true)
+      setError("")
+
+      const token = localStorage.getItem("token")
+      
+      if (!token) {
+        setError("Token tidak ditemukan. Silakan login ulang.")
+        return
+      }
+
+      const response = await fetch("http://localhost:8080/api/user/profile", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(profile),
+      })
+
+      if (response.status === 403) {
+        setError("Sesi login telah berakhir. Silakan login ulang.")
+        localStorage.removeItem("token")
+        localStorage.removeItem("user")
+        window.location.href = "/login"
+        return
+      }
+
+      if (response.status === 401) {
+        setError("Token tidak valid. Silakan login ulang.")
+        localStorage.removeItem("token")
+        localStorage.removeItem("user")
+        window.location.href = "/login"
+        return
+      }
+
+      const data = await response.json()
+
+      if (response.ok && data.success) {
+        // Update user data in localStorage
+        const currentUser = JSON.parse(localStorage.getItem("user")) || {}
+        localStorage.setItem("user", JSON.stringify({ ...currentUser, ...profile }))
+
+        alert("Profil berhasil disimpan!")
+      } else {
+        setError(data.message || "Gagal menyimpan profil")
+        alert("Gagal menyimpan profil. Silakan coba lagi.")
+      }
+    } catch (err) {
+      console.error("Error saving profile:", err)
+      setError("Gagal menyimpan profil")
+      alert("Gagal menyimpan profil. Silakan coba lagi.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleLogout = () => {
+    localStorage.removeItem("user")
+    localStorage.removeItem("token")
+    window.location.href = "/"
+  }
+
+  // Show loading while AuthContext is checking login status
+  if (isLoading) {
+    return (
+      <div className="beranda-wrapper">
+        <header>
+          <h1 className="logo">EZBID</h1>
+          <nav className="right-side">
+            <div className="menu">
+              <span className="menu-item">Loading...</span>
+            </div>
+          </nav>
+          <div className="header-bg"></div>
+          <div className="header-bg-black"></div>
+        </header>
+        <div style={{ color: "white", textAlign: "center", padding: "100px" }}>
+          Checking authentication...
+        </div>
+      </div>
+    )
+  }
+
+  // Don't render if user is not logged in
+  if (!isLoggedIn) {
+    return (
+      <div className="beranda-wrapper">
+        <header>
+          <h1 className="logo">EZBID</h1>
+          <nav className="right-side">
+            <div className="menu">
+              <span className="menu-item">Redirecting...</span>
+            </div>
+          </nav>
+          <div className="header-bg"></div>
+          <div className="header-bg-black"></div>
+        </header>
+        <div style={{ color: "white", textAlign: "center", padding: "100px" }}>
+          Redirecting to login...
+        </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="beranda-wrapper">
+        <header>
+          <h1 className="logo">EZBID</h1>
+          <nav className="right-side">
+            <div className="menu">
+              <Link to="/beranda_login" className="menu-item">
+                Beranda
+              </Link>
+              <Link to="/titip_jual" className="menu-item">
+                Titip Jual
+              </Link>
+              <Link to="/FAQ" className="menu-item">
+                FAQ
+              </Link>
+            </div>
+            <div className="logo">
+              <Link to="/notif">
+                <img src="/Bell.svg" alt="Notifikasi" className="notif" />
+              </Link>
+              <Link to="/ProfileSettings">
+                <img src="/account_circle.svg" alt="Profil" className="profil" />
+              </Link>
+            </div>
+          </nav>
+          <div className="header-bg"></div>
+          <div className="header-bg-black"></div>
+        </header>
+        <div style={{ color: "white", textAlign: "center", padding: "100px" }}>Loading profile...</div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="beranda-wrapper">
+      <header>
+        <h1 className="logo">EZBID</h1>
+        <nav className="right-side">
+          <div className="menu">
+            <Link to="/beranda_login" className="menu-item">
+              Beranda
+            </Link>
+            <Link to="/titip_jual" className="menu-item">
+              Titip Jual
+            </Link>
+            <Link to="/FAQ" className="menu-item">
+              FAQ
+            </Link>
+          </div>
+          <div className="logo">
+            <Link to="/notif">
+              <img src="/Bell.svg" alt="Notifikasi" className="notif" />
+            </Link>
+            <Link to="/ProfileSettings">
+              <img src="/account_circle.svg" alt="Profil" className="profil" />
+            </Link>
+          </div>
+        </nav>
+        <div className="header-bg"></div>
+        <div className="header-bg-black"></div>
+      </header>
+
+      <div className="profile-page">
+        <div className="sidebar">
+          <Link to="/ProfileSettings" className="sidebar-item">
+            Pengaturan Profil
+          </Link>
+          <Link to="/ACCtransaksi" className="sidebar-item">
+            Transaksi
+          </Link>
+          <Link to="/listBarang" className="sidebar-item">
+            Listing
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="sidebar-item logout"
+            style={{
+              background: "none",
+              border: "none",
+              textAlign: "left",
+              width: "100%",
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              hover: {
+                backgroundColor: "#ffcc47",
+              },
+            }}
+          >
+            <span>🚪</span>
+            Log out
+          </button>
+        </div>
+
+        <div className="profile-content">
+          <div className="profile-card">
+            <div className="profile-header">
+              <div className="profile-avatar" />
+              <h2>{profile.name || "Nama User"}</h2>
+            </div>
+
+            {error && <div style={{ color: "#ff6666", textAlign: "center", marginBottom: "20px" }}>{error}</div>}
+
+            <div className="form-sections">
+              <div className="form-section">
+                <h3>Detail Informasi Akun</h3>
+                <label>Nama</label>
+                <input
+                  type="text"
+                  name="name"
+                  value={profile.name || ""}
+                  onChange={handleChange}
+                  placeholder="Masukkan nama"
+                />
+                <label>Email</label>
+                <input
+                  type="email"
+                  name="email"
+                  value={profile.email || ""}
+                  onChange={handleChange}
+                  placeholder="Masukkan email"
+                />
+                <label>No. Telepon</label>
+                <input
+                  type="text"
+                  name="phone"
+                  value={profile.phone || ""}
+                  onChange={handleChange}
+                  placeholder="Masukkan nomor telepon"
+                />
+                <label>Alamat</label>
+                <input
+                  type="text"
+                  name="address"
+                  value={profile.address || ""}
+                  onChange={handleChange}
+                  placeholder="Masukkan alamat"
+                />
+              </div>
+
+              <div className="form-section">
+                <h3>Detail Informasi Bank</h3>
+                <label>Bank</label>
+                <select name="bank" value={profile.bank || ""} onChange={handleChange}>
+                  <option value="">Pilih bank...</option>
+                  <option value="BCA">BCA</option>
+                  <option value="BNI">BNI</option>
+                  <option value="BRI">BRI</option>
+                  <option value="Mandiri">Mandiri</option>
+                  <option value="CIMB">CIMB Niaga</option>
+                  <option value="Danamon">Danamon</option>
+                </select>
+                <label>Nama Pemilik Rekening</label>
+                <input
+                  type="text"
+                  name="accountName"
+                  value={profile.accountName || ""}
+                  onChange={handleChange}
+                  placeholder="Nama Pemilik Rekening"
+                />
+                <label>No. Rekening</label>
+                <input
+                  type="text"
+                  name="accountNumber"
+                  value={profile.accountNumber || ""}
+                  onChange={handleChange}
+                  placeholder="Nomor Rekening"
+                />
+              </div>
+            </div>
+
+            <button className="save-button" onClick={handleSave} disabled={saving}>
+              {saving ? "Menyimpan..." : "Simpan"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default ProfileSettings

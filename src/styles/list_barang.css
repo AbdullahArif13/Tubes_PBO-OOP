@@ -1,0 +1,26 @@
+.status {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.status.active {
+  background-color: #4CAF50;
+  color: white;
+}
+
+.status.not-active {
+  background-color: #9E9E9E;
+  color: white;
+}
+
+.status.sold {
+  background-color: #2196F3;
+  color: white;
+}
+
+.status.baru {
+  background-color: #FFC107;
+  color: black;
+} 
